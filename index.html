@@ -833,7 +833,7 @@ function anSheet(name){
     requestAnimationFrame(tick);
   })(t0);
 }
-function hasSp(e){return !!(e&&e.kind==='cardio'&&e.level&&(e.speed||/런닝머신|트레드밀/.test(String(e.name||''))))}
+function hasSp(e){return !!(e&&e.kind==='cardio'&&(e.speed||/런닝머신|트레드밀/.test(String(e.name||''))))}
 function lvLbl(e){return (e&&e.lvl)||(hasSp(e)?'경사':'Lv')}
 function cdLv(x,e){var o='';if(x.lv!=null&&x.lv!=='')o+=esc(lvLbl(e))+esc(short(x.lv))+' ';if(x.sp!=null&&x.sp!=='')o+=esc(short(x.sp))+'km/h ';return o}
 function startRest(sec){rest.total=sec;rest.until=Date.now()+sec*1000;renderBar()}
