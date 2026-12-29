@@ -157,6 +157,19 @@ main{padding-bottom:200px}
 .adv[open] summary::after{content:'−'}
 .advin{margin-top:16px}
 .advin h2{font-size:17px}
+.ex-h h2{flex:1;min-width:0}
+.mv{display:flex;gap:4px}
+.mvb{width:32px;height:28px;border:0;border-radius:9px;background:var(--fill);color:var(--sub);font-size:15px;font-weight:700;padding:0;line-height:1}
+.mvb:disabled{opacity:.3}
+.reststrip .rb{min-width:24px}
+.reststrip .lnk{padding:6px 4px;font-size:13px}
+.swr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.swr span{font-size:15px;font-weight:600}
+.swr small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.sw{flex:none;width:50px;height:30px;border-radius:15px;border:0;background:var(--line);position:relative;padding:0}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw[aria-pressed="true"]{background:var(--accent)}
+.sw[aria-pressed="true"]::after{transform:translateX(20px)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -370,7 +383,7 @@ function exHtml(i){
   var note=e.kind==='cardio'?e.detail:e.note;
   var dn=e.sets.filter(function(x){return x.done}).length;var meta=[e.kind==='cardio'?'':'휴식 '+e.rest+'초',note].filter(Boolean).join(' · ');
   var foot=st.finishedAt?'':'<div class="ex-f">'+(e.sets.length>1?'<button class="lnk" data-act="del">마지막 세트 삭제</button>':'')+'<button class="lnk add" data-act="add">세트 추가</button><button class="lnk xdel" data-act="exdel" aria-label="운동 삭제">운동 삭제</button></div>';
-  return '<section class="ex" data-i="'+i+'"><div class="ex-h"><h2>'+esc(e.name)+'</h2><span class="ec'+(dn===e.sets.length?' all':'')+'">'+dn+'/'+e.sets.length+'</span></div>'+
+  return '<section class="ex" data-i="'+i+'"><div class="ex-h"><h2>'+esc(e.name)+'</h2>'+(st.finishedAt?'':'<span class="mv"><button class="mvb" data-act="exup" aria-label="위로 이동"'+(i===0?' disabled':'')+'>↑</button><button class="mvb" data-act="exdn" aria-label="아래로 이동"'+(i===st.ex.length-1?' disabled':'')+'>↓</button></span>')+'<span class="ec'+(dn===e.sets.length?' all':'')+'">'+dn+'/'+e.sets.length+'</span></div>'+
     (meta?'<p class="note">'+esc(meta)+'</p>':'')+(lastTxt?'<p class="last">'+esc(lastTxt)+'</p>':'')+
     '<div class="sets">'+e.sets.map(function(s,j){return setRow(i,j,e,s)}).join('')+'</div>'+foot+'</section>';
 }
@@ -396,13 +409,14 @@ function updateProg(){updateEc();var c=counts(),pct=c.t?Math.round(c.d/c.t*100):
 
 function renderBar(){
   var bar=$('#bar'),inn=$('#barin');
+  saveTimers();if(wantWake())acquireWake();else releaseWake();
   if(!plan||!st||tab!=='today'){bar.hidden=true;return}
   bar.hidden=false;
   if(st.finishedAt){inn.innerHTML='<div class="row"><div class="clock"><small>오늘 운동 완료</small><b>'+esc(fmtDur((st.finishedAt-st.startedAt)/1000))+'</b></div><button class="btn line" data-act="tab" data-tab="hist">기록 보기</button></div>';return}
   if(!st.startedAt){inn.innerHTML='<button class="btn primary" data-act="start">운동 시작</button>';return}
   var h='';
   if(hold)h+='<div class="reststrip"><span>버티기</span><b id="holdv">'+fmtDur(Math.ceil((hold.end-Date.now())/1000))+'</b><div class="rb"><i id="holdfill"></i></div><button class="lnk" data-act="holdcancel">취소</button></div>';
-  if(!hold&&rest.until>Date.now())h+='<div class="reststrip"><span>휴식</span><b id="restv">'+fmtDur(Math.ceil((rest.until-Date.now())/1000))+'</b><div class="rb"><i id="restfill"></i></div><button class="lnk" data-act="skip">건너뛰기</button></div>';
+  if(!hold&&rest.until>Date.now())h+='<div class="reststrip"><span>휴식</span><b id="restv">'+fmtDur(Math.ceil((rest.until-Date.now())/1000))+'</b><div class="rb"><i id="restfill"></i></div><button class="lnk" data-act="restadj" data-d="-15">−15</button><button class="lnk" data-act="restadj" data-d="15">+15</button><button class="lnk" data-act="skip">넘기기</button></div>';
   h+='<div class="row"><button class="lnk" data-act="reset">초기화</button><div class="clock"><small>운동 시간</small><b id="elapsed">'+fmtDur((Date.now()-st.startedAt)/1000)+'</b></div><button class="btn done" data-act="finish">운동 완료</button></div>';
   inn.innerHTML=h;
 }
@@ -437,6 +451,28 @@ function renderHist(){
   }).join('');
 }
 
+
+var PREF=LS.get('wl_pref')||{sound:true,vib:true,awake:true};
+var actx=null,wake=null;
+function audioOk(){try{if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC()}if(actx&&actx.state==='suspended')actx.resume()}catch(e){}}
+document.addEventListener('pointerdown',audioOk,{passive:true});
+function chime(){
+  if(!PREF.sound)return;audioOk();if(!actx)return;
+  try{var t=actx.currentTime;[[659.25,0],[880,.22]].forEach(function(n){var o=actx.createOscillator(),g=actx.createGain(),s=t+n[1];o.type='sine';o.frequency.value=n[0];g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.06,s+.04);g.gain.exponentialRampToValueAtTime(.0001,s+.55);o.connect(g);g.connect(actx.destination);o.start(s);o.stop(s+.6)})}catch(e){}
+}
+function buzz(p){if(PREF.vib){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}}
+function alarm(p){chime();buzz(p)}
+function wantWake(){return !!(PREF.awake&&st&&st.startedAt&&!st.finishedAt)}
+function acquireWake(){try{if(!wantWake()||!navigator.wakeLock||wake||document.visibilityState!=='visible')return;navigator.wakeLock.request('screen').then(function(l){wake=l;l.addEventListener('release',function(){wake=null})},function(){})}catch(e){}}
+function releaseWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
+function saveTimers(){LS.set('wl_timers',{rest:rest.until>Date.now()?{until:rest.until,total:rest.total}:null,hold:hold?{i:hold.i,j:hold.j,end:hold.end,total:hold.total}:null})}
+function restoreTimers(T){
+  if(!T||!st||!st.startedAt||st.finishedAt)return;
+  if(T.rest&&T.rest.until>Date.now()){rest.until=T.rest.until;rest.total=T.rest.total}
+  var h=T.hold,e=h&&st.ex[h.i],s=e&&e.sets[h.j];
+  if(s&&!s.done){if(h.end>Date.now())hold={i:h.i,j:h.j,end:h.end,total:h.total};else{s.done=true;scheduleSave(true);toast('버티기가 끝났어요')}}
+  renderAll();
+}
 function startRest(sec){rest.total=sec;rest.until=Date.now()+sec*1000;renderBar()}
 
 function openSheet(html){$('#sheet').classList.remove('tall');$('#sheet').innerHTML=html;$('#scrim').hidden=false;var b=$('#sheet button');if(b)b.focus()}
@@ -528,6 +564,8 @@ document.addEventListener('input',function(ev){
 function act(a,btn){
   if(a==='tab'){tab=btn.dataset.tab;['today','hist','set'].forEach(function(t){$('#'+t).hidden=tab!==t;var tb=$('#tab-'+t);if(tb)tb.setAttribute('aria-selected',String(tab===t))});if(tab==='set')renderSet();renderBar();window.scrollTo(0,0);return}
   if(a==='cancel'){closeSheet();return}
+  if(a==='restadj'){var dd=+btn.dataset.d;if(rest.until>Date.now()){rest.until=Math.max(Date.now()+1000,rest.until+dd*1000);rest.total=Math.max(5,rest.total+dd);renderBar()}return}
+  if(a==='pref'){var pk=btn.dataset.k;PREF[pk]=!PREF[pk];LS.set('wl_pref',PREF);if(pk==='sound'&&PREF.sound)chime();if(pk==='vib'&&PREF.vib)buzz(120);renderSet();renderBar();return}
   if(a==='addex'){pickG='전체';pickQ='';xSheet();return}
   if(a==='xgrp'){pickG=btn.dataset.g;document.querySelectorAll('#xg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.g===pickG))});var l=$('#xl');if(l){l.innerHTML=xList();l.scrollTop=0}return}
   if(a==='xpick'){var c=xAll()[+btn.dataset.i];if(c)xAddToday(xDefault(c));return}
@@ -602,6 +640,15 @@ function act(a,btn){
   var sec=btn.closest('.ex');if(!sec)return;var i=+sec.dataset.i,e=st.ex[i];
   if(a==='add'){var last=e.sets[e.sets.length-1],n=clone(last);n.done=false;n.warm=false;e.sets.push(n);scheduleSave();rerenderEx(i);return}
   if(a==='del'){if(e.sets.length>1){e.sets.pop();scheduleSave();rerenderEx(i)}return}
+  if(a==='exup'||a==='exdn'){
+    var k2=a==='exup'?i-1:i+1;if(k2<0||k2>=st.ex.length)return;
+    var tmp=st.ex[i];st.ex[i]=st.ex[k2];st.ex[k2]=tmp;
+    if(hold){if(hold.i===i)hold.i=k2;else if(hold.i===k2)hold.i=i}
+    if(plan&&Array.isArray(plan.exercises)){var ord={};st.ex.forEach(function(x,n){ord[x.id]=n});var np2=clone(plan);np2.exercises.sort(function(a1,b1){return (ord[String(a1.id)]==null?999:ord[String(a1.id)])-(ord[String(b1.id)]==null?999:ord[String(b1.id)])});np2.updatedAt=Date.now();plan=np2;LS.set('wl_plan',plan);markDirty('plan')}
+    scheduleSave(true);renderToday();renderBar();
+    var moved=document.querySelector('.ex[data-i="'+k2+'"]');if(moved)moved.scrollIntoView({block:'center'});
+    return;
+  }
   if(a==='exdel'){
     if(exArmed!==e.id){exArmed=e.id;btn.textContent='한 번 더 눌러 삭제';clearTimeout(exArmT);exArmT=setTimeout(function(){exArmed='';if(btn.isConnected)btn.textContent='운동 삭제'},3000);return}
     exArmed='';hold=null;rest.until=0;
@@ -638,13 +685,13 @@ document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!$('#scri
 setInterval(function(){
   if(hold&&st){
     var hl=Math.ceil((hold.end-Date.now())/1000);
-    if(hl<=0){var hi=hold.i,he=st.ex[hi];he.sets[hold.j].done=true;hold=null;try{if(navigator.vibrate)navigator.vibrate([300,100,300])}catch(err){}rerenderEx(hi);startRest(he.rest||45);scheduleSave();toast('버티기 완료')}
+    if(hl<=0){var hi=hold.i,he=st.ex[hi];he.sets[hold.j].done=true;hold=null;if(hl>=-3)alarm([300,100,300]);rerenderEx(hi);startRest(he.rest||45);scheduleSave();toast('버티기 완료')}
     else{var hv=$('#holdv');if(hv)hv.textContent=fmtDur(hl);var hf=$('#holdfill');if(hf)hf.style.width=(100-hl/hold.total*100)+'%'}
   }
   if(st&&st.startedAt&&!st.finishedAt){var el=$('#elapsed');if(el)el.textContent=fmtDur((Date.now()-st.startedAt)/1000)}
   if(rest.until){
     var left=Math.ceil((rest.until-Date.now())/1000);
-    if(left<=0){rest.until=0;try{if(navigator.vibrate)navigator.vibrate(250)}catch(e){}renderBar();toast('휴식 끝, 다음 세트 시작해요')}
+    if(left<=0){var late=left<-3;rest.until=0;if(!late)alarm(250);renderBar();toast(late?'휴식이 끝났어요':'휴식 끝, 다음 세트 시작해요')}
     else{var v=$('#restv');if(v)v.textContent=fmtDur(left);var f=$('#restfill');if(f)f.style.width=(100-left/rest.total*100)+'%'}
   }
 },500);
@@ -664,16 +711,18 @@ function renderSet(){
   }else{
     h+='<div class="card"><h2>폰과 PC에서 같이 쓰기</h2><p class="mut">같은 이메일로 로그인하면 기록이 자동으로 맞춰져요. 로그인하지 않아도 이 기기에서는 그대로 쓸 수 있어요.</p><input class="in" id="em" type="email" placeholder="이메일" autocomplete="username" autocapitalize="off"><input class="in" id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"><div class="btns"><button class="btn primary" data-act="login" style="flex:1">로그인</button><button class="btn line" data-act="signup">처음이면 가입</button></div></div>';
   }
+  function swr(k,l,d){return '<div class="swr"><span>'+l+'<small>'+d+'</small></span><button class="sw" data-act="pref" data-k="'+k+'" aria-pressed="'+(!!PREF[k])+'" aria-label="'+l+'"></button></div>'}
+  h+='<div class="card"><h2>운동 중 알림</h2>'+swr('sound','소리','휴식이 끝나면 작은 종소리가 나요')+swr('vib','진동','휴식이 끝나면 짧게 울려요 (아이폰은 지원 안 됨)')+swr('awake','화면 켜둠','운동 중에는 화면이 꺼지지 않아요')+'</div>';
   h+='<details class="card adv"><summary>고급 설정</summary><div class="advin"><h2>루틴 붙여넣기</h2><p class="mut">Claude가 준 루틴 코드를 붙여넣으면 오늘 운동이 바뀌어요. 운동은 오늘 화면의 "+ 운동 추가"로도 넣을 수 있어요.</p><textarea class="ta" id="planta" placeholder=\'{"title":"…","exercises":[…]}\' spellcheck="false"></textarea><div class="btns"><button class="btn primary" data-act="planapply" style="flex:1">루틴 적용</button></div><h2 style="margin-top:22px">기록 백업</h2><p class="mut">기록을 코드로 꺼내 보관하거나, 다른 곳의 기록을 붙여넣어 합쳐요.</p><textarea class="ta" id="bkta" placeholder="여기에 붙여넣기" spellcheck="false"></textarea><div class="btns"><button class="btn line" data-act="exp">내보내기</button><button class="btn line" data-act="imp">가져오기</button></div></div></details>';
   el.innerHTML=h;
 }
 function boot(){
   sessions=LS.get('wl_sessions')||[];sortSessions();
   activeLoaded=LS.get('wl_active');
-  onPlan();setSync();
+  var T0=LS.get('wl_timers');onPlan();setSync();restoreTimers(T0);
   syncNow();
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){if(dirty)flush()}else syncNow()});
-  window.addEventListener('pagehide',function(){if(dirty)flush()});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){if(dirty)flush()}else{syncNow();acquireWake();renderBar()}});
+  window.addEventListener('pagehide',function(){saveTimers();if(dirty)flush()});
   window.addEventListener('online',function(){syncNow()});
   setInterval(function(){var ae=document.activeElement;if(document.visibilityState==='visible'&&!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')))syncNow()},40000);
   if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
