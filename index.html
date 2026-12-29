@@ -582,7 +582,7 @@ function parsePlanText(txt){
 }
 function applyPlanObj(p){
   p.title=p.title||'오늘 루틴';p.date=ymdOf(Date.now());p.key=p.date+'|'+p.title+'|'+Date.now().toString(36);p.updatedAt=Date.now();
-  plan=p;LS.set('wl_plan',plan);markDirty('plan');onPlan();window.scrollTo(0,0);
+  plan=p;LS.set('wl_plan',plan);markDirty('plan');activeLoaded=null;st=buildState(plan);rest.until=0;hold=null;scheduleSave(true);onPlan();window.scrollTo(0,0);
 }
 function rtListHtml(){
   var rs=routines();
