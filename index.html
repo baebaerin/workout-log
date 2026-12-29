@@ -170,6 +170,12 @@ main{padding-bottom:200px}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .sw[aria-pressed="true"]{background:var(--accent)}
 .sw[aria-pressed="true"]::after{transform:translateX(20px)}
+.grip{width:36px;height:32px;touch-action:none;user-select:none;-webkit-user-select:none;display:grid;place-items:center;cursor:grab}
+#today.drag{user-select:none;-webkit-user-select:none}
+#today.drag .sets,#today.drag .ex-f,#today.drag .note,#today.drag .last,#today.drag .done-card{display:none}
+#today.drag .ex{padding:12px 16px;margin-bottom:8px;border-radius:18px}
+#today.drag .ex-h h2{font-size:17px}
+#today.drag .ex.lift{box-shadow:0 12px 32px rgba(25,31,40,.22);transform:scale(1.02);position:relative;z-index:3;background:var(--surface)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -383,7 +389,7 @@ function exHtml(i){
   var note=e.kind==='cardio'?e.detail:e.note;
   var dn=e.sets.filter(function(x){return x.done}).length;var meta=[e.kind==='cardio'?'':'휴식 '+e.rest+'초',note].filter(Boolean).join(' · ');
   var foot=st.finishedAt?'':'<div class="ex-f">'+(e.sets.length>1?'<button class="lnk" data-act="del">마지막 세트 삭제</button>':'')+'<button class="lnk add" data-act="add">세트 추가</button><button class="lnk xdel" data-act="exdel" aria-label="운동 삭제">운동 삭제</button></div>';
-  return '<section class="ex" data-i="'+i+'"><div class="ex-h"><h2>'+esc(e.name)+'</h2>'+(st.finishedAt?'':'<span class="mv"><button class="mvb" data-act="exup" aria-label="위로 이동"'+(i===0?' disabled':'')+'>↑</button><button class="mvb" data-act="exdn" aria-label="아래로 이동"'+(i===st.ex.length-1?' disabled':'')+'>↓</button></span>')+'<span class="ec'+(dn===e.sets.length?' all':'')+'">'+dn+'/'+e.sets.length+'</span></div>'+
+  return '<section class="ex" data-i="'+i+'"><div class="ex-h"><h2>'+esc(e.name)+'</h2>'+(st.finishedAt?'':'<button class="mvb grip" aria-label="끌어서 순서 바꾸기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>')+'<span class="ec'+(dn===e.sets.length?' all':'')+'">'+dn+'/'+e.sets.length+'</span></div>'+
     (meta?'<p class="note">'+esc(meta)+'</p>':'')+(lastTxt?'<p class="last">'+esc(lastTxt)+'</p>':'')+
     '<div class="sets">'+e.sets.map(function(s,j){return setRow(i,j,e,s)}).join('')+'</div>'+foot+'</section>';
 }
@@ -473,6 +479,53 @@ function restoreTimers(T){
   if(s&&!s.done){if(h.end>Date.now())hold={i:h.i,j:h.j,end:h.end,total:h.total};else{s.done=true;scheduleSave(true);toast('버티기가 끝났어요')}}
   renderAll();
 }
+
+/* ---- 끌어서 순서 바꾸기 ---- */
+var drag=null;
+function dragTick(){
+  if(!drag)return;
+  var y=drag.y,h=window.innerHeight;
+  if(y<110)window.scrollBy(0,-14);else if(y>h-150)window.scrollBy(0,14);
+  dragMove();
+  drag.raf=requestAnimationFrame(dragTick);
+}
+function dragMove(){
+  var list=$('#today'),card=drag.card,y=drag.y,sib=Array.prototype.slice.call(list.querySelectorAll('.ex')).filter(function(c){return c!==card}),before=null;
+  for(var k=0;k<sib.length;k++){var r=sib[k].getBoundingClientRect();if(y<r.top+r.height/2){before=sib[k];break}}
+  var cur=card.nextElementSibling;
+  if(before){if(before!==card.nextElementSibling)list.insertBefore(card,before)}
+  else{var tail=list.querySelector('.addex');if(tail){if(card.nextElementSibling!==tail)list.insertBefore(card,tail)}else if(card.nextElementSibling)list.appendChild(card)}
+}
+function dragStart(card,ev){
+  var list=$('#today');drag={card:card,y:ev.clientY,pid:ev.pointerId,raf:0,handle:ev.target.closest('.grip')};
+  try{drag.handle.setPointerCapture(ev.pointerId)}catch(e){}
+  list.classList.add('drag');card.classList.add('lift');
+  var top=card.getBoundingClientRect().top;window.scrollBy(0,top-(ev.clientY-28));
+  buzz(15);drag.raf=requestAnimationFrame(dragTick);
+}
+function dragEnd(){
+  if(!drag)return;cancelAnimationFrame(drag.raf);
+  var list=$('#today'),order=Array.prototype.slice.call(list.querySelectorAll('.ex')).map(function(c){return +c.dataset.i}),old=st.ex.slice();
+  list.classList.remove('drag');drag.card.classList.remove('lift');
+  var changed=order.some(function(v,n){return v!==n});
+  if(changed){
+    st.ex=order.map(function(n){return old[n]});
+    if(hold){var ni=order.indexOf(hold.i);if(ni>=0)hold.i=ni}
+    if(plan&&Array.isArray(plan.exercises)){var ord={};st.ex.forEach(function(x,n){ord[x.id]=n});var np3=clone(plan);np3.exercises.sort(function(a1,b1){return (ord[String(a1.id)]==null?999:ord[String(a1.id)])-(ord[String(b1.id)]==null?999:ord[String(b1.id)])});np3.updatedAt=Date.now();plan=np3;LS.set('wl_plan',plan);markDirty('plan')}
+    scheduleSave(true);
+  }
+  var id=drag.card.dataset.i;drag=null;
+  renderToday();renderBar();
+  if(changed){var mv=document.querySelector('.ex[data-i="'+order.indexOf(+id)+'"]');if(mv)mv.scrollIntoView({block:'center'})}
+}
+document.addEventListener('pointerdown',function(ev){
+  var g=ev.target.closest&&ev.target.closest('.grip');if(!g||!st||st.finishedAt||drag)return;
+  ev.preventDefault();dragStart(g.closest('.ex'),ev);
+});
+document.addEventListener('pointermove',function(ev){if(drag&&ev.pointerId===drag.pid){drag.y=ev.clientY;ev.preventDefault()}},{passive:false});
+document.addEventListener('pointerup',function(ev){if(drag&&ev.pointerId===drag.pid)dragEnd()});
+document.addEventListener('pointercancel',function(ev){if(drag&&ev.pointerId===drag.pid)dragEnd()});
+document.addEventListener('contextmenu',function(ev){if(drag||(ev.target.closest&&ev.target.closest('.grip')))ev.preventDefault()});
 function startRest(sec){rest.total=sec;rest.until=Date.now()+sec*1000;renderBar()}
 
 function openSheet(html){$('#sheet').classList.remove('tall');$('#sheet').innerHTML=html;$('#scrim').hidden=false;var b=$('#sheet button');if(b)b.focus()}
