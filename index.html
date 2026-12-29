@@ -449,7 +449,8 @@ function renderToday(){
   var dl=dateLabel(plan.date);
   html+='<div class="hero">'+(dl?'<p class="date">'+esc(dl)+'</p>':'')+'<h1>'+esc(plan.title||'오늘 운동')+'</h1><p class="meta">운동 '+st.ex.length+'개 · 총 '+c.t+'세트</p>'+
     '<div class="prog"><i style="width:'+pct+'%"></i></div><p class="cnt">'+c.d+' / '+c.t+' 세트 완료</p></div>';
-  if(!st.finishedAt)html+='<div class="qa"><button data-act="rtopen">루틴 불러오기</button><button data-act="rtsave">지금 루틴 저장</button></div>';
+  html+='<div class="qa"><button data-act="rtopen">루틴 불러오기</button><button data-act="rtsave">지금 루틴 저장</button></div>';
+  if(st.finishedAt)html+='<button class="btn primary" data-act="newwo" style="width:100%;margin:0 0 12px">새 운동 시작하기</button>';
   if(st.finishedAt){
     var ses=sessions.filter(function(s){return s.id===st.sessionId})[0];
     if(ses)html+='<div class="done-card"><h2>오늘 운동을 마쳤어요</h2><div class="stats"><div class="stat"><b>'+esc(fmtMin(ses.durationSec))+'</b><span>운동 시간</span></div><div class="stat"><b>'+ses.doneSets+'</b><span>완료 세트</span></div><div class="stat"><b>'+esc(fmtKg(ses.volume))+'</b><span>총 볼륨</span></div>'+(ses.kcal?'<div class="stat"><b>'+ses.kcal+'</b><span>소모 kcal(어림)</span></div>':'')+'</div></div>';
@@ -467,7 +468,7 @@ function renderBar(){
   saveTimers();if(wantWake())acquireWake();else releaseWake();
   if(!plan||!st||tab!=='today'){bar.hidden=true;return}
   bar.hidden=false;
-  if(st.finishedAt){inn.innerHTML='<div class="row"><div class="clock"><small>오늘 운동 완료</small><b>'+esc(fmtDur((st.finishedAt-st.startedAt)/1000))+'</b></div><button class="btn line" data-act="tab" data-tab="hist">기록 보기</button></div>';return}
+  if(st.finishedAt){inn.innerHTML='<div class="row"><div class="clock"><small>오늘 운동 완료</small><b>'+esc(fmtDur((st.finishedAt-st.startedAt)/1000))+'</b></div><button class="btn line" data-act="tab" data-tab="hist">기록 보기</button><button class="btn primary" data-act="newwo">새 운동</button></div>';return}
   if(!st.startedAt){inn.innerHTML='<button class="btn primary" data-act="start">운동 시작</button>';return}
   var h='';
   if(hold)h+='<div class="reststrip"><span>버티기</span><b id="holdv">'+fmtDur(Math.ceil((hold.end-Date.now())/1000))+'</b><div class="rb"><i id="holdfill"></i></div><button class="lnk" data-act="holdcancel">취소</button></div>';
@@ -928,6 +929,7 @@ function act(a,btn){
   if(a==='tab'){tab=btn.dataset.tab;['today','hist','set'].forEach(function(t){$('#'+t).hidden=tab!==t;var tb=$('#tab-'+t);if(tb)tb.setAttribute('aria-selected',String(tab===t))});if(tab==='set')renderSet();renderBar();window.scrollTo(0,0);return}
   if(a==='cancel'){closeSheet();return}
   if(a==='rtopen'){rtOpen();return}
+  if(a==='newwo'){applyPlanObj({title:'새 운동',exercises:[]});toast('새 운동을 시작할 수 있어요. 운동 추가나 루틴 불러오기를 써 주세요');return}
   if(a==='anim'){anSheet(btn.dataset.n);return}
   if(a==='rtsave'){
     if(!st)return;
