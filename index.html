@@ -683,7 +683,7 @@ function editSheet(id){
   x.exercises.forEach(function(e,i){
     h+='<div class="edx"><b>'+esc(e.name)+'</b>';
     e.sets.forEach(function(q,j){
-      h+='<div class="edr" data-i="'+i+'" data-j="'+j+'">'+(e.kind==='cardio'?(q.lv!=null?edFld('lv',lvLbl(e),q.lv):'')+(q.sp!=null?edFld('sp','km/h',q.sp):'')+edFld('m',e.unit||'분',q.m):edFld('w','kg',q.w)+edFld('r','회',q.r))+'<button class="lnk" data-act="edrm" aria-label="세트 빼기">×</button></div>';
+      h+='<div class="edr" data-i="'+i+'" data-j="'+j+'">'+(e.kind==='cardio'?(q.lv!=null?edFld('lv',lvLbl(e),q.lv):'')+(hasSp(e)?edFld('sp','km/h',q.sp==null?'':q.sp):'')+edFld('m',e.unit||'분',q.m):edFld('w','kg',q.w)+edFld('r','회',q.r))+'<button class="lnk" data-act="edrm" aria-label="세트 빼기">×</button></div>';
     });
     h+='</div>';
   });
@@ -697,7 +697,7 @@ function edSave(){
     e.sets=e.sets.map(function(q,j){
       var row=document.querySelector('#edl .edr[data-i="'+i+'"][data-j="'+j+'"]');if(!row||row.classList.contains('rm'))return null;
       var g=function(k){var el=row.querySelector('.ed-'+k);return el?num(el.value):null};
-      if(e.kind==='cardio'){var o={m:g('m')};if(q.lv!=null)o.lv=g('lv');if(q.sp!=null)o.sp=g('sp');return o}
+      if(e.kind==='cardio'){var o={m:g('m')};if(q.lv!=null)o.lv=g('lv');if(hasSp(e)){var spe=row.querySelector('.ed-sp');if(spe&&spe.value!=='')o.sp=g('sp')}return o}
       return {w:g('w'),r:g('r'),warm:!!q.warm};
     }).filter(Boolean);
     return e;
