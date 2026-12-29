@@ -150,6 +150,7 @@ main{padding-bottom:200px}
 .xt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}
 .xt button{border:0;background:var(--fill);color:var(--sub);font-weight:600;font-size:14px;padding:12px 8px;border-radius:14px}
 .xt button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.ex-f .lnk.xdel{flex:none;background:transparent;color:var(--warn);padding:8px 8px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -362,7 +363,7 @@ function exHtml(i){
   if(l){lastTxt='지난번 '+dateLabel(l.date).replace(/ \(.\)/,'')+'  '+l.sets.map(function(s){return l.kind==='cardio'?(s.lv!=null?'Lv'+short(s.lv)+' ':'')+short(s.m)+l.unit:short(s.w)+'×'+short(s.r)}).join(' · ')}
   var note=e.kind==='cardio'?e.detail:e.note;
   var dn=e.sets.filter(function(x){return x.done}).length;var meta=[e.kind==='cardio'?'':'휴식 '+e.rest+'초',note].filter(Boolean).join(' · ');
-  var foot=st.finishedAt?'':'<div class="ex-f">'+(e.sets.length>1?'<button class="lnk" data-act="del">마지막 세트 삭제</button>':'')+'<button class="lnk add" data-act="add">세트 추가</button></div>';
+  var foot=st.finishedAt?'':'<div class="ex-f">'+(e.sets.length>1?'<button class="lnk" data-act="del">마지막 세트 삭제</button>':'')+'<button class="lnk add" data-act="add">세트 추가</button><button class="lnk xdel" data-act="exdel" aria-label="운동 삭제">운동 삭제</button></div>';
   return '<section class="ex" data-i="'+i+'"><div class="ex-h"><h2>'+esc(e.name)+'</h2><span class="ec'+(dn===e.sets.length?' all':'')+'">'+dn+'/'+e.sets.length+'</span></div>'+
     (meta?'<p class="note">'+esc(meta)+'</p>':'')+(lastTxt?'<p class="last">'+esc(lastTxt)+'</p>':'')+
     '<div class="sets">'+e.sets.map(function(s,j){return setRow(i,j,e,s)}).join('')+'</div>'+foot+'</section>';
@@ -462,7 +463,7 @@ var delArmed='',delT=0;
 
 /* ---- 운동 추가 ---- */
 var XCAT=[["벤치프레스","가슴","W","bench barbell",0],["인클라인 벤치프레스","가슴","W","incline",0],["덤벨 벤치프레스","가슴","W","dumbbell press",0],["인클라인 덤벨프레스","가슴","W","incline dumbbell",0],["체스트프레스 머신","가슴","W","chest press machine",0],["펙덱 플라이","가슴","W","pec deck fly",0],["케이블 크로스오버","가슴","W","cable crossover",0],["덤벨 플라이","가슴","W","dumbbell fly",0],["푸시업","가슴","B","pushup",0],["무릎 푸시업","가슴","B","knee pushup",0],["보조 딥스(가슴)","가슴","A","assisted dips",0],["랫풀다운","등","W","lat pulldown",0],["시티드 케이블 로우","등","W","seated row",0],["덤벨 로우","등","W","dumbbell row",0],["티바 로우","등","W","t-bar row",0],["로우 머신","등","W","row machine",0],["어시스트 풀업 머신(무게)","등","W","assisted pullup",0],["스트레이트암 풀다운","등","W","straight arm pulldown",0],["페이스풀","등","W","face pull",0],["리버스 펙덱","등","W","reverse pec deck rear delt",0],["바벨 로우","등","W","barbell row bent over",1],["데드리프트","등","W","deadlift",1],["루마니안 데드리프트","등","W","rdl romanian",1],["백 익스텐션","등","W","back extension hyper",1],["보조 풀업","등","A","assisted pullup chinup",0],["덤벨 숄더프레스","어깨","W","shoulder press dumbbell",0],["숄더프레스 머신","어깨","W","shoulder press machine",0],["사이드 레터럴 레이즈","어깨","W","lateral raise",0],["케이블 레터럴 레이즈","어깨","W","cable lateral",0],["프론트 레이즈","어깨","W","front raise",0],["업라이트 로우","어깨","W","upright row",0],["덤벨 슈러그","어깨","W","shrug",0],["바벨 오버헤드프레스","어깨","W","overhead press ohp military",1],["덤벨 컬","팔","W","dumbbell curl biceps",0],["바벨 컬","팔","W","barbell curl",0],["해머 컬","팔","W","hammer curl",0],["케이블 컬","팔","W","cable curl",0],["프리처 컬 머신","팔","W","preacher curl",0],["케이블 푸시다운","팔","W","pushdown triceps",0],["로프 푸시다운","팔","W","rope pushdown",0],["오버헤드 트라이셉스 익스텐션","팔","W","overhead triceps extension",0],["덤벨 킥백","팔","W","kickback",0],["딥스 머신","팔","W","dip machine",0],["벤치 딥스","팔","B","bench dips",0],["레그프레스","하체","W","leg press",0],["레그 익스텐션","하체","W","leg extension quad",0],["레그컬(시티드)","하체","W","leg curl seated hamstring",0],["라잉 레그컬","하체","W","lying leg curl",0],["힙 어브덕션 머신","하체","W","hip abduction",0],["힙 어덕션 머신","하체","W","hip adduction",0],["힙쓰러스트","하체","W","hip thrust glute",0],["스미스머신 스쿼트","하체","W","smith squat",0],["덤벨 런지","하체","W","lunge",0],["불가리안 스플릿 스쿼트","하체","W","bulgarian split squat",0],["카프 레이즈","하체","W","calf raise",0],["케이블 킥백","하체","W","cable glute kickback",0],["핵 스쿼트 머신","하체","W","hack squat",0],["바벨 스쿼트","하체","W","barbell squat",1],["프런트 스쿼트","하체","W","front squat",1],["굿모닝","하체","W","good morning",1],["맨몸 스쿼트","하체","B","bodyweight squat",0],["글루트 브릿지","하체","B","glute bridge",0],["힙 브릿지","하체","B","hip bridge",0],["복근 머신 크런치","복근","W","ab crunch machine",0],["케이블 크런치","복근","W","cable crunch",0],["토르소 로테이션 머신","복근","W","torso rotation oblique",0],["크런치","복근","B","crunch",0],["리버스 크런치","복근","B","reverse crunch",0],["바이시클 크런치","복근","B","bicycle crunch",0],["레그레이즈(누워서)","복근","B","leg raise lying",0],["니업(벤치)","복근","B","knee up",0],["마운틴 클라이머","복근","B","mountain climber",0],["데드버그","복근","B","dead bug",0],["버드독","복근","B","bird dog",0],["플랭크","복근","H","plank",0],["사이드 플랭크","복근","H","side plank",0],["할로우 홀드","복근","H","hollow hold",0],["행잉 니레이즈 버티기","복근","H","hanging",0],["런닝머신(걷기)","유산소","C","treadmill walk",0],["런닝머신(인터벌)","유산소","C","treadmill interval run",0],["걷기(경사)","유산소","C","incline walk",0],["로잉머신","유산소","C","rowing",0],["줄넘기","유산소","C","jump rope",0],["천국의 계단","유산소","L","stairmaster stair",0],["사이클","유산소","L","bike cycle",0],["일립티컬","유산소","L","elliptical cross trainer",0],["스텝밀","유산소","L","stepmill",0],["에어바이크","유산소","L","air bike",0]],XG=["가슴", "등", "어깨", "팔", "하체", "복근", "유산소"],XT={"W": "kg × 회", "B": "맨몸 · 회", "A": "보조 무게 × 회", "H": "버티기 · 초", "C": "유산소 · 분", "L": "레벨 · 분"};
-var pickG='전체',pickQ='',customMode=false,newT='W',newG='가슴';
+var exArmed='',exArmT=0;var pickG='전체',pickQ='',customMode=false,newT='W',newG='가슴';
 function xAll(){var c=(LS.get('wl_custom')||[]);return c.concat(XCAT)}
 function xDefault(c){
   var t=c[2],w={name:c[0],t:t,back:c[4]};
@@ -595,6 +596,13 @@ function act(a,btn){
   var sec=btn.closest('.ex');if(!sec)return;var i=+sec.dataset.i,e=st.ex[i];
   if(a==='add'){var last=e.sets[e.sets.length-1],n=clone(last);n.done=false;n.warm=false;e.sets.push(n);scheduleSave();rerenderEx(i);return}
   if(a==='del'){if(e.sets.length>1){e.sets.pop();scheduleSave();rerenderEx(i)}return}
+  if(a==='exdel'){
+    if(exArmed!==e.id){exArmed=e.id;btn.textContent='한 번 더 눌러 삭제';clearTimeout(exArmT);exArmT=setTimeout(function(){exArmed='';if(btn.isConnected)btn.textContent='운동 삭제'},3000);return}
+    exArmed='';hold=null;rest.until=0;
+    st.ex.splice(i,1);
+    if(plan&&Array.isArray(plan.exercises)){var np=clone(plan);np.exercises=np.exercises.filter(function(x){return String(x.id)!==e.id});np.updatedAt=Date.now();plan=np;LS.set('wl_plan',plan);markDirty('plan')}
+    scheduleSave(true);renderToday();renderBar();toast(e.name+' 삭제했어요');return;
+  }
   if(a==='chk'){
     if(!st.startedAt){toast('아래의 운동 시작을 먼저 눌러 주세요');return}
     var row=btn.closest('.set'),j=+row.dataset.j,s=e.sets[j];
