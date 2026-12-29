@@ -214,6 +214,10 @@ main{padding-bottom:200px}
 .ancue li{margin-bottom:2px}
 .anrow{display:flex;gap:8px}
 .anrow .anv{flex:1;min-width:0}
+.set.cardio.lvl.spd{grid-template-columns:34px 1fr 1fr 1fr 44px;gap:6px}
+.set.cardio.spd .fld{padding:0 8px;gap:3px}
+.set.cardio.spd .fld span{font-size:11px;flex:none}
+.set.cardio.spd .fld input{min-width:0;width:100%;font-size:20px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -379,8 +383,8 @@ function buildState(p){
   return {planKey:keyOf(p),startedAt:0,finishedAt:0,sessionId:'',ex:(p.exercises||[]).map(function(e,i){
     var cardio=e.kind==='cardio';
     var src=Array.isArray(e.sets)&&e.sets.length?e.sets:[cardio?{m:10}:{w:0,r:10}];
-    return {id:String(e.id||('e'+i)),name:String(e.name||'운동'),kind:cardio?'cardio':'strength',note:String(e.note||''),detail:String(e.detail||''),unit:String(e.unit||'분'),level:!!e.level,rest:Number(e.rest)||60,
-      sets:src.map(function(s){return cardio?{m:s.m==null?'':s.m,lv:s.lv==null?'':s.lv,done:false}:{w:s.w==null?'':s.w,r:s.r==null?'':s.r,warm:!!s.warm,done:false}})};
+    return {id:String(e.id||('e'+i)),name:String(e.name||'운동'),kind:cardio?'cardio':'strength',note:String(e.note||''),detail:String(e.detail||''),unit:String(e.unit||'분'),level:!!e.level,speed:!!e.speed,lvl:String(e.lvl||''),rest:Number(e.rest)||60,
+      sets:src.map(function(s){return cardio?{m:s.m==null?'':s.m,lv:s.lv==null?'':s.lv,sp:s.sp==null?'':s.sp,done:false}:{w:s.w==null?'':s.w,r:s.r==null?'':s.r,warm:!!s.warm,done:false}})};
   })};
 }
 function counts(){var t=0,d=0;if(st)st.ex.forEach(function(e){e.sets.forEach(function(s){t++;if(s.done)d++})});return {t:t,d:d}}
@@ -389,7 +393,7 @@ function lastFor(name){
   for(var i=0;i<sessions.length;i++){
     var s=sessions[i];if(st&&s.id===st.sessionId)continue;
     var e=(s.exercises||[]).filter(function(x){return x.name===name})[0];
-    if(e&&e.sets&&e.sets.length)return {date:s.date,sets:e.sets,kind:e.kind,unit:e.unit||'분'};
+    if(e&&e.sets&&e.sets.length)return {date:s.date,sets:e.sets,kind:e.kind,unit:e.unit||'분',e:e};
   }
   return null;
 }
@@ -420,8 +424,8 @@ function setRow(i,j,e,s){
   var locked=!st.startedAt&&!st.finishedAt, dis=st.finishedAt?' disabled':'';
   var chk='<button class="chk" data-act="chk" aria-pressed="'+(s.done?'true':'false')+'" aria-label="세트 '+(j+1)+' 완료"'+dis+'>'+iconCheck()+'</button>';
   if(e.kind==='cardio'){
-    return '<div class="set cardio'+(e.level?' lvl':'')+(s.done?' done':'')+(locked?' locked':'')+'" data-i="'+i+'" data-j="'+j+'"><span class="idx">'+(j+1)+'</span>'+
-      (e.level?'<label class="fld"><input class="lv" id="lv-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.lv)+'" aria-label="레벨"'+dis+'><span>Lv</span></label>':'')+'<label class="fld"><input class="m" id="m-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.m)+'" aria-label="시간('+esc(e.unit||'분')+')"'+dis+'><span>'+esc(e.unit||'분')+'</span></label>'+chk+'</div>';
+    return '<div class="set cardio'+(e.level?' lvl':'')+(hasSp(e)?' spd':'')+(s.done?' done':'')+(locked?' locked':'')+'" data-i="'+i+'" data-j="'+j+'"><span class="idx">'+(j+1)+'</span>'+
+      (e.level?'<label class="fld"><input class="lv" id="lv-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.lv)+'" aria-label="'+esc(lvLbl(e))+'"'+dis+'><span>'+esc(lvLbl(e))+'</span></label>':'')+(hasSp(e)?'<label class="fld"><input class="sp" id="sp-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.sp==null?'':s.sp)+'" aria-label="속도(km/h)"'+dis+'><span>km/h</span></label>':'')+'<label class="fld"><input class="m" id="m-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.m)+'" aria-label="시간('+esc(e.unit||'분')+')"'+dis+'><span>'+esc(e.unit||'분')+'</span></label>'+chk+'</div>';
   }
   return '<div class="set'+(s.done?' done':'')+(locked?' locked':'')+'" data-i="'+i+'" data-j="'+j+'"><span class="idx'+(s.warm?' warm':'')+'">'+(s.warm?'워밍업':(j+1))+'</span>'+
     '<label class="fld"><input class="w" id="w-'+i+'-'+j+'" inputmode="decimal" value="'+esc(s.w)+'" aria-label="무게(kg)"'+dis+'><span>kg</span></label>'+
@@ -429,7 +433,7 @@ function setRow(i,j,e,s){
 }
 function exHtml(i){
   var e=st.ex[i],l=lastFor(e.name),lastTxt='';
-  if(l){lastTxt='지난번 '+dateLabel(l.date).replace(/ \(.\)/,'')+'  '+l.sets.map(function(s){return l.kind==='cardio'?(s.lv!=null?'Lv'+short(s.lv)+' ':'')+short(s.m)+l.unit:short(s.w)+'×'+short(s.r)}).join(' · ')}
+  if(l){lastTxt='지난번 '+dateLabel(l.date).replace(/ \(.\)/,'')+'  '+l.sets.map(function(s){return l.kind==='cardio'?cdLv(s,l.e)+short(s.m)+l.unit:short(s.w)+'×'+short(s.r)}).join(' · ')}
   var note=e.kind==='cardio'?e.detail:e.note;
   var dn=e.sets.filter(function(x){return x.done}).length;var meta=[e.kind==='cardio'?'':'휴식 '+e.rest+'초',note].filter(Boolean).join(' · ');
   var foot=st.finishedAt?'':'<div class="ex-f">'+(e.sets.length>1?'<button class="lnk" data-act="del">마지막 세트 삭제</button>':'')+'<button class="lnk add" data-act="add">세트 추가</button><button class="lnk xdel" data-act="exdel" aria-label="운동 삭제">운동 삭제</button></div>';
@@ -474,7 +478,7 @@ function renderBar(){
 
 function histItems(list){
   return list.map(function(s){
-    var lines=(s.exercises||[]).map(function(e){return '<div class="l"><b>'+esc(e.name)+'</b><span>'+e.sets.map(function(x){return e.kind==='cardio'?(x.lv!=null?'Lv'+esc(short(x.lv))+' ':'')+esc(short(x.m))+esc(e.unit||'분'):esc(short(x.w))+'×'+esc(short(x.r))}).join(' · ')+'</span></div>'}).join('');
+    var lines=(s.exercises||[]).map(function(e){return '<div class="l"><b>'+esc(e.name)+'</b><span>'+e.sets.map(function(x){return e.kind==='cardio'?cdLv(x,e)+esc(short(x.m))+esc(e.unit||'분'):esc(short(x.w))+'×'+esc(short(x.r))}).join(' · ')+'</span></div>'}).join('');
     return '<article class="hs" data-id="'+esc(s.id)+'"><button class="hh" data-act="hist" aria-expanded="false"><div class="d">'+esc(dateLabel(s.date))+'</div><div class="t">'+esc(s.title||'운동')+'</div>'+
       '<div class="chips"><span class="chip">'+esc(fmtMin(s.durationSec||0))+'</span><span class="chip">'+(s.doneSets||0)+'세트</span><span class="chip">'+esc(fmtKg(s.volume||0))+'</span>'+(s.kcal?'<span class="chip">약 '+s.kcal+'kcal</span>':'')+'</div></button>'+
       '<div class="hd" hidden>'+lines+'<button class="lnk edit" data-act="hedit">기록 수정</button><button class="lnk del" data-act="hdel">기록 삭제</button></div></article>';
@@ -584,8 +588,8 @@ function weightsList(){
   return Object.keys(m).sort().map(function(d){return m[d]});
 }
 function exToPlan(e){
-  var o={id:e.id,kind:e.kind,name:e.name,rest:e.rest,sets:e.sets.map(function(x){return e.kind==='cardio'?(e.level?{m:x.m,lv:x.lv}:{m:x.m}):{w:x.w,r:x.r,warm:!!x.warm}})};
-  if(e.kind==='cardio'){o.unit=e.unit;o.level=!!e.level;o.detail=e.detail||''}else o.note=e.note||'';
+  var o={id:e.id,kind:e.kind,name:e.name,rest:e.rest,sets:e.sets.map(function(x){return e.kind==='cardio'?(e.level?(hasSp(e)?{m:x.m,lv:x.lv,sp:x.sp}:{m:x.m,lv:x.lv}):{m:x.m}):{w:x.w,r:x.r,warm:!!x.warm}})};
+  if(e.kind==='cardio'){o.unit=e.unit;o.level=!!e.level;o.speed=hasSp(e);o.lvl=e.lvl||'';o.detail=e.detail||''}else o.note=e.note||'';
   return o;
 }
 function parsePlanText(txt){
@@ -657,7 +661,7 @@ function exView(){
   var best=Math.max.apply(null,pts.map(function(p){return p.y})),d0=pts[pts.length-1].y-pts[0].y;
   var h='<div class="exch">'+names.slice(0,40).map(function(n,i){return '<button data-act="hex" data-n="'+i+'" aria-pressed="'+(n===histEx)+'">'+esc(n)+'</button>'}).join('')+'</div>';
   h+='<div class="card"><h2>'+esc(histEx)+'</h2><p class="mut" style="margin-bottom:4px">'+(cardio?'세션별 총 시간':'세션별 가장 무거운 본세트')+'</p><div class="stats"><div class="stat"><b>'+esc(short(best))+unit+'</b><span>최고</span></div>'+(pts.length>1?'<div class="stat"><b>'+(d0>0?'+':'')+esc(short(d0))+unit+'</b><span>처음 대비</span></div>':'')+'<div class="stat"><b>'+pts.length+'회</b><span>기록</span></div></div>'+lineChart(pts.map(function(p){return {x:p.x,y:p.y}}))+'</div>';
-  h+='<div class="card" style="padding:8px 18px">'+pts.slice().reverse().slice(0,10).map(function(p){var e=p.r.e;return '<div class="wl"><span>'+esc(dateLabel(p.r.s.date))+'</span><span style="text-align:right">'+e.sets.map(function(x){return e.kind==='cardio'?(x.lv!=null?'Lv'+esc(short(x.lv))+' ':'')+esc(short(x.m))+esc(e.unit||'분'):esc(short(x.w))+'×'+esc(short(x.r))}).join(' · ')+'</span></div>'}).join('')+'</div>';
+  h+='<div class="card" style="padding:8px 18px">'+pts.slice().reverse().slice(0,10).map(function(p){var e=p.r.e;return '<div class="wl"><span>'+esc(dateLabel(p.r.s.date))+'</span><span style="text-align:right">'+e.sets.map(function(x){return e.kind==='cardio'?cdLv(x,e)+esc(short(x.m))+esc(e.unit||'분'):esc(short(x.w))+'×'+esc(short(x.r))}).join(' · ')+'</span></div>'}).join('')+'</div>';
   histExNames=names;
   return h;
 }
@@ -679,7 +683,7 @@ function editSheet(id){
   x.exercises.forEach(function(e,i){
     h+='<div class="edx"><b>'+esc(e.name)+'</b>';
     e.sets.forEach(function(q,j){
-      h+='<div class="edr" data-i="'+i+'" data-j="'+j+'">'+(e.kind==='cardio'?(q.lv!=null?edFld('lv','Lv',q.lv):'')+edFld('m',e.unit||'분',q.m):edFld('w','kg',q.w)+edFld('r','회',q.r))+'<button class="lnk" data-act="edrm" aria-label="세트 빼기">×</button></div>';
+      h+='<div class="edr" data-i="'+i+'" data-j="'+j+'">'+(e.kind==='cardio'?(q.lv!=null?edFld('lv',lvLbl(e),q.lv):'')+(q.sp!=null?edFld('sp','km/h',q.sp):'')+edFld('m',e.unit||'분',q.m):edFld('w','kg',q.w)+edFld('r','회',q.r))+'<button class="lnk" data-act="edrm" aria-label="세트 빼기">×</button></div>';
     });
     h+='</div>';
   });
@@ -693,7 +697,7 @@ function edSave(){
     e.sets=e.sets.map(function(q,j){
       var row=document.querySelector('#edl .edr[data-i="'+i+'"][data-j="'+j+'"]');if(!row||row.classList.contains('rm'))return null;
       var g=function(k){var el=row.querySelector('.ed-'+k);return el?num(el.value):null};
-      if(e.kind==='cardio'){var o={m:g('m')};if(q.lv!=null)o.lv=g('lv');return o}
+      if(e.kind==='cardio'){var o={m:g('m')};if(q.lv!=null)o.lv=g('lv');if(q.sp!=null)o.sp=g('sp');return o}
       return {w:g('w'),r:g('r'),warm:!!q.warm};
     }).filter(Boolean);
     return e;
@@ -829,6 +833,9 @@ function anSheet(name){
     requestAnimationFrame(tick);
   })(t0);
 }
+function hasSp(e){return !!(e&&e.kind==='cardio'&&e.level&&(e.speed||/런닝머신|트레드밀/.test(String(e.name||''))))}
+function lvLbl(e){return (e&&e.lvl)||(hasSp(e)?'경사':'Lv')}
+function cdLv(x,e){var o='';if(x.lv!=null&&x.lv!=='')o+=esc(lvLbl(e))+esc(short(x.lv))+' ';if(x.sp!=null&&x.sp!=='')o+=esc(short(x.sp))+'km/h ';return o}
 function startRest(sec){rest.total=sec;rest.until=Date.now()+sec*1000;renderBar()}
 
 function openSheet(html){$('#sheet').classList.remove('tall');$('#sheet').innerHTML=html;$('#scrim').hidden=false;var b=$('#sheet button');if(b)b.focus()}
@@ -843,8 +850,8 @@ function openFinish(){
 function saveSession(){
   var now=Date.now(),doneSets=0;
   var exs=st.ex.map(function(e){
-    var sets=e.sets.filter(function(s){return s.done}).map(function(s){doneSets++;return e.kind==='cardio'?(e.level?{m:num(s.m),lv:num(s.lv)}:{m:num(s.m)}):{w:num(s.w),r:num(s.r),warm:!!s.warm}});
-    return {name:e.name,kind:e.kind,unit:e.unit,sets:sets};
+    var sets=e.sets.filter(function(s){return s.done}).map(function(s){doneSets++;if(e.kind!=='cardio')return {w:num(s.w),r:num(s.r),warm:!!s.warm};var o=e.level?{m:num(s.m),lv:num(s.lv)}:{m:num(s.m)};if(hasSp(e))o.sp=num(s.sp);return o});
+    return {name:e.name,kind:e.kind,unit:e.unit,level:!!e.level,speed:hasSp(e),lvl:e.lvl||'',sets:sets};
   }).filter(function(e){return e.sets.length});
   var bwEl=$('#bw'),bw=bwEl?num(bwEl.value):0,kcal=0;
   if(bw>0){LS.set('wl_body',bw);var cm=0;st.ex.forEach(function(e){if(e.kind==='cardio')e.sets.forEach(function(s){if(s.done)cm+=e.unit==='초'?num(s.m)/60:num(s.m)})});var tm=(now-st.startedAt)/60000;cm=Math.min(cm,tm);kcal=Math.round(bw*(4*(tm-cm)+6*cm)/60)}
@@ -1055,7 +1062,7 @@ function act(a,btn){
       s.m=row.querySelector('.m').value;hold={i:i,j:j,end:Date.now()+tot*1000,total:tot};rest.until=0;scheduleSave();renderBar();return;
     }
     s.done=!s.done;
-    if(s.done){var w=row.querySelector('.w'),r=row.querySelector('.r'),m=row.querySelector('.m');if(w)s.w=w.value;if(r)s.r=r.value;if(m)s.m=m.value;var lvi=row.querySelector('.lv');if(lvi)s.lv=lvi.value}
+    if(s.done){var w=row.querySelector('.w'),r=row.querySelector('.r'),m=row.querySelector('.m');if(w)s.w=w.value;if(r)s.r=r.value;if(m)s.m=m.value;var lvi=row.querySelector('.lv');if(lvi)s.lv=lvi.value;var spi=row.querySelector('.sp');if(spi)s.sp=spi.value}
     row.classList.toggle('done',s.done);btn.setAttribute('aria-pressed',String(s.done));
     if(s.done&&e.kind==='strength')startRest(e.rest);
     updateProg();scheduleSave();
@@ -1065,7 +1072,7 @@ document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.targe
 document.addEventListener('input',function(ev){
   var t=ev.target,row=t.closest&&t.closest('.set');if(!row||!st)return;
   var s=st.ex[+row.dataset.i]&&st.ex[+row.dataset.i].sets[+row.dataset.j];if(!s)return;
-  if(t.classList.contains('w'))s.w=t.value;else if(t.classList.contains('r'))s.r=t.value;else if(t.classList.contains('m'))s.m=t.value;else if(t.classList.contains('lv'))s.lv=t.value;else return;
+  if(t.classList.contains('w'))s.w=t.value;else if(t.classList.contains('r'))s.r=t.value;else if(t.classList.contains('m'))s.m=t.value;else if(t.classList.contains('lv'))s.lv=t.value;else if(t.classList.contains('sp'))s.sp=t.value;else return;
   scheduleSave();
 });
 $('#scrim').addEventListener('click',function(ev){if(ev.target.id==='scrim')closeSheet()});
