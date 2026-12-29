@@ -129,6 +129,27 @@ main{padding-bottom:200px}
 .ta{display:block;width:100%;min-height:150px;margin:0 0 12px;border:0;border-radius:14px;background:var(--fill);color:inherit;padding:14px 16px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btns .btn{height:50px;font-size:15px;padding:0 18px}
+
+.addex{width:100%;margin:2px 0 12px;background:var(--accent-bg);color:var(--accent)}
+.sheet.tall{max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.sheet.tall h2{flex:none}
+.xq{flex:none;margin:0 0 10px}
+.xg{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.xg::-webkit-scrollbar{display:none}
+.xg button{flex:none;border:0;background:var(--fill);color:var(--sub);font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px}
+.xg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.xl{flex:1;overflow-y:auto;margin:0 -6px;padding:0 6px;-webkit-overflow-scrolling:touch}
+.xi{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:13px 6px;border-radius:12px}
+.xi:active{background:var(--fill)}
+.xi b{font-size:16px;font-weight:600}
+.xi small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.xi .pl{flex:none;color:var(--accent);font-weight:700;font-size:14px}
+.xi .bk{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:1px 6px;vertical-align:1px}
+.xe{padding:28px 0;text-align:center;color:var(--muted)}
+.xm{flex:none;border:0;background:transparent;color:var(--accent);font-weight:700;font-size:15px;padding:12px 0 4px;text-align:center}
+.xt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}
+.xt button{border:0;background:var(--fill);color:var(--sub);font-weight:600;font-size:14px;padding:12px 8px;border-radius:14px}
+.xt button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -359,6 +380,7 @@ function renderToday(){
     if(ses)html+='<div class="done-card"><h2>오늘 운동을 마쳤어요</h2><div class="stats"><div class="stat"><b>'+esc(fmtMin(ses.durationSec))+'</b><span>운동 시간</span></div><div class="stat"><b>'+ses.doneSets+'</b><span>완료 세트</span></div><div class="stat"><b>'+esc(fmtKg(ses.volume))+'</b><span>총 볼륨</span></div>'+(ses.kcal?'<div class="stat"><b>'+ses.kcal+'</b><span>소모 kcal(어림)</span></div>':'')+'</div></div>';
   }
   for(var i=0;i<st.ex.length;i++)html+=exHtml(i);
+  if(!st.finishedAt)html+='<button class="btn line addex" data-act="addex">+ 운동 추가</button>';
   el.innerHTML=html;
 }
 function rerenderEx(i){var old=document.querySelector('.ex[data-i="'+i+'"]');if(!old)return;var t=document.createElement('div');t.innerHTML=exHtml(i);old.replaceWith(t.firstChild);updateProg()}
@@ -410,7 +432,7 @@ function renderHist(){
 
 function startRest(sec){rest.total=sec;rest.until=Date.now()+sec*1000;renderBar()}
 
-function openSheet(html){$('#sheet').innerHTML=html;$('#scrim').hidden=false;var b=$('#sheet button');if(b)b.focus()}
+function openSheet(html){$('#sheet').classList.remove('tall');$('#sheet').innerHTML=html;$('#scrim').hidden=false;var b=$('#sheet button');if(b)b.focus()}
 function closeSheet(){$('#scrim').hidden=true}
 function openFinish(){
   var c=counts(),el=fmtDur((Date.now()-st.startedAt)/1000);
@@ -437,9 +459,81 @@ function saveSession(){
 }
 
 var delArmed='',delT=0;
+
+/* ---- 운동 추가 ---- */
+var XCAT=[["벤치프레스","가슴","W","bench barbell",0],["인클라인 벤치프레스","가슴","W","incline",0],["덤벨 벤치프레스","가슴","W","dumbbell press",0],["인클라인 덤벨프레스","가슴","W","incline dumbbell",0],["체스트프레스 머신","가슴","W","chest press machine",0],["펙덱 플라이","가슴","W","pec deck fly",0],["케이블 크로스오버","가슴","W","cable crossover",0],["덤벨 플라이","가슴","W","dumbbell fly",0],["푸시업","가슴","B","pushup",0],["무릎 푸시업","가슴","B","knee pushup",0],["보조 딥스(가슴)","가슴","A","assisted dips",0],["랫풀다운","등","W","lat pulldown",0],["시티드 케이블 로우","등","W","seated row",0],["덤벨 로우","등","W","dumbbell row",0],["티바 로우","등","W","t-bar row",0],["로우 머신","등","W","row machine",0],["어시스트 풀업 머신(무게)","등","W","assisted pullup",0],["스트레이트암 풀다운","등","W","straight arm pulldown",0],["페이스풀","등","W","face pull",0],["리버스 펙덱","등","W","reverse pec deck rear delt",0],["바벨 로우","등","W","barbell row bent over",1],["데드리프트","등","W","deadlift",1],["루마니안 데드리프트","등","W","rdl romanian",1],["백 익스텐션","등","W","back extension hyper",1],["보조 풀업","등","A","assisted pullup chinup",0],["덤벨 숄더프레스","어깨","W","shoulder press dumbbell",0],["숄더프레스 머신","어깨","W","shoulder press machine",0],["사이드 레터럴 레이즈","어깨","W","lateral raise",0],["케이블 레터럴 레이즈","어깨","W","cable lateral",0],["프론트 레이즈","어깨","W","front raise",0],["업라이트 로우","어깨","W","upright row",0],["덤벨 슈러그","어깨","W","shrug",0],["바벨 오버헤드프레스","어깨","W","overhead press ohp military",1],["덤벨 컬","팔","W","dumbbell curl biceps",0],["바벨 컬","팔","W","barbell curl",0],["해머 컬","팔","W","hammer curl",0],["케이블 컬","팔","W","cable curl",0],["프리처 컬 머신","팔","W","preacher curl",0],["케이블 푸시다운","팔","W","pushdown triceps",0],["로프 푸시다운","팔","W","rope pushdown",0],["오버헤드 트라이셉스 익스텐션","팔","W","overhead triceps extension",0],["덤벨 킥백","팔","W","kickback",0],["딥스 머신","팔","W","dip machine",0],["벤치 딥스","팔","B","bench dips",0],["레그프레스","하체","W","leg press",0],["레그 익스텐션","하체","W","leg extension quad",0],["레그컬(시티드)","하체","W","leg curl seated hamstring",0],["라잉 레그컬","하체","W","lying leg curl",0],["힙 어브덕션 머신","하체","W","hip abduction",0],["힙 어덕션 머신","하체","W","hip adduction",0],["힙쓰러스트","하체","W","hip thrust glute",0],["스미스머신 스쿼트","하체","W","smith squat",0],["덤벨 런지","하체","W","lunge",0],["불가리안 스플릿 스쿼트","하체","W","bulgarian split squat",0],["카프 레이즈","하체","W","calf raise",0],["케이블 킥백","하체","W","cable glute kickback",0],["핵 스쿼트 머신","하체","W","hack squat",0],["바벨 스쿼트","하체","W","barbell squat",1],["프런트 스쿼트","하체","W","front squat",1],["굿모닝","하체","W","good morning",1],["맨몸 스쿼트","하체","B","bodyweight squat",0],["글루트 브릿지","하체","B","glute bridge",0],["힙 브릿지","하체","B","hip bridge",0],["복근 머신 크런치","복근","W","ab crunch machine",0],["케이블 크런치","복근","W","cable crunch",0],["토르소 로테이션 머신","복근","W","torso rotation oblique",0],["크런치","복근","B","crunch",0],["리버스 크런치","복근","B","reverse crunch",0],["바이시클 크런치","복근","B","bicycle crunch",0],["레그레이즈(누워서)","복근","B","leg raise lying",0],["니업(벤치)","복근","B","knee up",0],["마운틴 클라이머","복근","B","mountain climber",0],["데드버그","복근","B","dead bug",0],["버드독","복근","B","bird dog",0],["플랭크","복근","H","plank",0],["사이드 플랭크","복근","H","side plank",0],["할로우 홀드","복근","H","hollow hold",0],["행잉 니레이즈 버티기","복근","H","hanging",0],["런닝머신(걷기)","유산소","C","treadmill walk",0],["런닝머신(인터벌)","유산소","C","treadmill interval run",0],["걷기(경사)","유산소","C","incline walk",0],["로잉머신","유산소","C","rowing",0],["줄넘기","유산소","C","jump rope",0],["천국의 계단","유산소","L","stairmaster stair",0],["사이클","유산소","L","bike cycle",0],["일립티컬","유산소","L","elliptical cross trainer",0],["스텝밀","유산소","L","stepmill",0],["에어바이크","유산소","L","air bike",0]],XG=["가슴", "등", "어깨", "팔", "하체", "복근", "유산소"],XT={"W": "kg × 회", "B": "맨몸 · 회", "A": "보조 무게 × 회", "H": "버티기 · 초", "C": "유산소 · 분", "L": "레벨 · 분"};
+var pickG='전체',pickQ='',customMode=false,newT='W',newG='가슴';
+function xAll(){var c=(LS.get('wl_custom')||[]);return c.concat(XCAT)}
+function xDefault(c){
+  var t=c[2],w={name:c[0],t:t,back:c[4]};
+  if(t==='H'){w.kind='cardio';w.unit='초';w.rest=45;w.sets=[{m:30},{m:30},{m:30}];w.detail='버티는 시간(초)을 정하고 체크하면 카운트다운해요';return w}
+  if(t==='C'){w.kind='cardio';w.unit='분';w.rest=0;w.sets=[{m:20}];w.detail='';return w}
+  if(t==='L'){w.kind='cardio';w.unit='분';w.level=true;w.rest=0;w.sets=[{m:15,lv:''}];w.detail='무릎이나 허리가 불편하면 바로 중단';return w}
+  w.kind='strength';w.rest=t==='B'?45:75;
+  w.sets=[{w:t==='B'?0:'',r:12},{w:t==='B'?0:'',r:12},{w:t==='B'?0:'',r:12}];
+  w.note=t==='B'?'맨몸이면 무게 0, 추가 중량이 있으면 입력':t==='A'?'기록은 보조 무게를 뺀 순수 들어올린 무게':(/덤벨|컬|레이즈|킥백|슈러그|플라이|런지|로우|프레스/.test(c[0])&&/덤벨/.test(c[0])?'덤벨은 양손 합계 무게로 기록':'');
+  return w;
+}
+function xList(){
+  var q=pickQ.trim().toLowerCase(),a=xAll().filter(function(c){
+    if(pickG!=='전체'&&c[1]!==pickG)return false;
+    if(!q)return true;return (c[0]+' '+c[1]+' '+(c[3]||'')).toLowerCase().indexOf(q)>=0;
+  });
+  if(!a.length)return '<div class="xe">검색 결과가 없어요.<br>아래에서 직접 만들 수 있어요.</div>';
+  var h='',cur='';
+  a.forEach(function(c){
+    var i=xAll().indexOf(c);
+    if(pickG==='전체'&&!q&&c[1]!==cur){cur=c[1]}
+    h+='<button class="xi" data-act="xpick" data-i="'+i+'"><span><b>'+esc(c[0])+'</b>'+(c[4]?'<span class="bk">허리 주의</span>':'')+'<small>'+esc(c[1])+' · '+esc(XT[c[2]])+'</small></span><span class="pl">추가</span></button>';
+  });
+  return h;
+}
+function xSheet(){
+  var chips=['전체'].concat(XG).map(function(g){return '<button data-act="xgrp" data-g="'+g+'" aria-pressed="'+(pickG===g)+'">'+g+'</button>'}).join('');
+  openSheet('<h2>운동 추가</h2><input class="in xq" id="xq" type="search" placeholder="운동 이름 검색 (예: 레그, 벤치, plank)" autocomplete="off" value="'+esc(pickQ)+'"><div class="xg" id="xg">'+chips+'</div><div class="xl" id="xl">'+xList()+'</div><button class="xm" data-act="xcustom">목록에 없나요? 직접 만들기</button>');
+  $('#sheet').classList.add('tall');
+}
+function xCustomSheet(){
+  var tb=Object.keys(XT).map(function(k){return '<button data-act="xtype" data-t="'+k+'" aria-pressed="'+(newT===k)+'">'+XT[k]+'</button>'}).join('');
+  var gb=XG.map(function(g){return '<button data-act="xng" data-g="'+g+'" aria-pressed="'+(newG===g)+'">'+g+'</button>'}).join('');
+  openSheet('<h2>운동 직접 만들기</h2><input class="in" id="xn" placeholder="운동 이름" autocomplete="off" value="'+esc(pickQ)+'"><p style="margin:6px 0 4px">입력 방식</p><div class="xt" id="xt">'+tb+'</div><p style="margin:6px 0 4px">부위</p><div class="xt" id="xgs" style="grid-template-columns:repeat(4,1fr)">'+gb+'</div><div class="row"><button class="btn line" data-act="xback">뒤로</button><button class="btn primary" data-act="xmake">만들고 추가</button></div>');
+}
+function xAddToday(w){
+  if(!st||st.finishedAt)return;
+  var l=lastFor(w.name),sets=w.sets.map(function(x){return clone(x)});
+  if(l&&l.sets&&l.sets.length){
+    sets=l.sets.map(function(x){return w.kind==='cardio'?(w.level?{m:x.m==null?'':x.m,lv:x.lv==null?'':x.lv}:{m:x.m==null?'':x.m}):{w:x.w==null?'':x.w,r:x.r==null?'':x.r,warm:!!x.warm}});
+  }
+  var id='x'+Date.now().toString(36);
+  var pe={id:id,kind:w.kind,name:w.name,rest:w.rest,sets:sets};
+  if(w.kind==='cardio'){pe.unit=w.unit;pe.level=!!w.level;pe.detail=w.detail||''}else pe.note=w.note||'';
+  var np=clone(plan);np.exercises=(np.exercises||[]).concat([pe]);np.updatedAt=Date.now();
+  plan=np;LS.set('wl_plan',plan);markDirty('plan');
+  var ne=buildState({exercises:[pe]}).ex[0];st.ex.push(ne);
+  scheduleSave(true);closeSheet();renderToday();renderBar();
+  setTimeout(function(){var all=document.querySelectorAll('.ex');var el=all[all.length-1];if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},50);
+  toast(w.name+' 추가했어요'+(l?' · 지난 기록을 채웠어요':''));
+}
+document.addEventListener('input',function(ev){
+  var t=ev.target;
+  if(t&&t.id==='xq'){pickQ=t.value;var l=$('#xl');if(l)l.innerHTML=xList()}
+});
 function act(a,btn){
   if(a==='tab'){tab=btn.dataset.tab;['today','hist','set'].forEach(function(t){$('#'+t).hidden=tab!==t;var tb=$('#tab-'+t);if(tb)tb.setAttribute('aria-selected',String(tab===t))});if(tab==='set')renderSet();renderBar();window.scrollTo(0,0);return}
   if(a==='cancel'){closeSheet();return}
+  if(a==='addex'){pickG='전체';pickQ='';xSheet();return}
+  if(a==='xgrp'){pickG=btn.dataset.g;document.querySelectorAll('#xg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.g===pickG))});var l=$('#xl');if(l){l.innerHTML=xList();l.scrollTop=0}return}
+  if(a==='xpick'){var c=xAll()[+btn.dataset.i];if(c)xAddToday(xDefault(c));return}
+  if(a==='xcustom'){newT='W';newG=pickG!=='전체'?pickG:'가슴';xCustomSheet();return}
+  if(a==='xback'){pickQ=($('#xn')&&$('#xn').value)||pickQ;xSheet();return}
+  if(a==='xtype'){newT=btn.dataset.t;document.querySelectorAll('#xt button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===newT))});return}
+  if(a==='xng'){newG=btn.dataset.g;document.querySelectorAll('#xgs button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.g===newG))});return}
+  if(a==='xmake'){
+    var nm=($('#xn').value||'').trim();if(!nm){toast('운동 이름을 입력해 주세요');return}
+    var c=[nm.slice(0,30),newG,newT,'',0],cu=LS.get('wl_custom')||[];
+    if(!xAll().some(function(x){return x[0]===c[0]}))cu.push(c);LS.set('wl_custom',cu);
+    xAddToday(xDefault(c));return;
+  }
   if(a==='hmode'){histMode=btn.dataset.m;renderHist();return}
   if(a==='cfgsave'){
     var u=($('#cfgurl').value||'').trim(),k=($('#cfgkey').value||'').trim();
