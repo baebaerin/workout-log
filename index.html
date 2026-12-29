@@ -151,6 +151,12 @@ main{padding-bottom:200px}
 .xt button{border:0;background:var(--fill);color:var(--sub);font-weight:600;font-size:14px;padding:12px 8px;border-radius:14px}
 .xt button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .ex-f .lnk.xdel{flex:none;background:transparent;color:var(--warn);padding:8px 8px}
+.adv summary{list-style:none;font-size:17px;font-weight:700;color:var(--sub);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.adv summary::-webkit-details-marker{display:none}
+.adv summary::after{content:'+';font-size:22px;color:var(--muted)}
+.adv[open] summary::after{content:'−'}
+.advin{margin-top:16px}
+.advin h2{font-size:17px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1}
 </style>
@@ -200,7 +206,7 @@ var DEFAULT_PLAN={key:'sample-upper-abs',date:'',title:'상체 + 복근 (예시 
   {id:'plank',kind:'cardio',name:'플랭크',unit:'초',rest:45,detail:'팔꿈치 대고, 허리 꺾이지 않게',sets:[{m:30},{m:40}]},
   {id:'walk',kind:'cardio',name:'천국의 계단',level:true,rest:0,detail:'낮은 속도, 작은 보폭 · 무릎 불편하면 바로 중단',sets:[{m:10,lv:''}]}
 ]};
-var CFG=LS.get('wl_cfg')||{url:'',key:''},AUTH=LS.get('wl_auth')||null;
+var CFG=LS.get('wl_cfg')||{url:'https://sgoneqpbhfylkpzjpbre.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNnb25lcXBiaGZ5bGtwempwYnJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0OTUyNzAsImV4cCI6MjExNDA3MTI3MH0.xBTKF8h9e8eaIH-xBei7tXUE8ijlosQdC-6ND9HYlVE'},AUTH=LS.get('wl_auth')||null;
 var mode='local',plan=LS.get('wl_plan')||DEFAULT_PLAN,planReady=true,loadFail=false,sessions=[],st=null,activeLoaded=null,tab='today';
 var rest={until:0,total:0};
 var hold=null;var histMode='day';
@@ -652,21 +658,13 @@ function onPlan(){
   renderAll();
 }
 function renderSet(){
-  var el=$('#set'),conf=configured(),li=conf&&loggedIn(),h='';
-  h+='<div class="card"><h2>동기화</h2>';
+  var el=$('#set'),li=configured()&&loggedIn(),h='';
   if(li){
-    h+='<p class="mut">'+esc(AUTH.user.email)+' 계정으로 연결됨 · 상태: '+esc(syncLabel||'대기')+'</p><div class="btns"><button class="btn primary" data-act="syncnow" style="flex:1">지금 동기화</button><button class="btn line" data-act="logout">로그아웃</button></div>';
+    h+='<div class="card"><h2>내 계정</h2><p class="mut">'+esc(AUTH.user.email)+'<br>폰과 PC가 자동으로 맞춰져요 · '+esc(syncLabel||'대기 중')+'</p><div class="btns"><button class="btn primary" data-act="syncnow" style="flex:1">지금 맞추기</button><button class="btn line" data-act="logout">로그아웃</button></div></div>';
   }else{
-    h+='<p class="mut">폰과 PC에서 같은 이메일로 로그인하면 기록이 맞춰져요. 로그인하지 않아도 이 기기에서는 그대로 써져요.</p>';
-    if(!conf){
-      h+='<input class="in" id="cfgurl" placeholder="Supabase 프로젝트 주소 (https://….supabase.co)" autocomplete="off" autocapitalize="off" spellcheck="false"><input class="in" id="cfgkey" placeholder="공개(anon) 키" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="btns"><button class="btn primary" data-act="cfgsave" style="flex:1">연결 정보 저장</button></div>';
-    }else{
-      h+='<input class="in" id="em" type="email" placeholder="이메일" autocomplete="username" autocapitalize="off"><input class="in" id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"><div class="btns"><button class="btn primary" data-act="login" style="flex:1">로그인</button><button class="btn line" data-act="signup">처음이면 가입</button></div><p class="mut" style="margin:10px 0 0">연결: '+esc(CFG.url)+'</p>';
-    }
+    h+='<div class="card"><h2>폰과 PC에서 같이 쓰기</h2><p class="mut">같은 이메일로 로그인하면 기록이 자동으로 맞춰져요. 로그인하지 않아도 이 기기에서는 그대로 쓸 수 있어요.</p><input class="in" id="em" type="email" placeholder="이메일" autocomplete="username" autocapitalize="off"><input class="in" id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"><div class="btns"><button class="btn primary" data-act="login" style="flex:1">로그인</button><button class="btn line" data-act="signup">처음이면 가입</button></div></div>';
   }
-  h+='</div>';
-  h+='<div class="card"><h2>오늘 루틴 가져오기</h2><p class="mut">Claude가 알려 준 루틴 JSON을 붙여넣으면 오늘 운동이 바뀌어요. 진행 중인 운동이 있으면 그 기록은 그대로 두고 새 운동만 뒤에 붙어요.</p><textarea class="ta" id="planta" placeholder=\'{"title":"…","exercises":[…]}\' spellcheck="false"></textarea><div class="btns"><button class="btn primary" data-act="planapply" style="flex:1">루틴 적용</button></div></div>';
-  h+='<div class="card"><h2>기록 백업과 이전</h2><p class="mut">기록을 JSON으로 꺼내 보관하거나, 다른 곳의 기록을 붙여넣어 합칠 수 있어요.</p><textarea class="ta" id="bkta" placeholder="여기에 붙여넣기" spellcheck="false"></textarea><div class="btns"><button class="btn line" data-act="exp">기록 내보내기</button><button class="btn line" data-act="imp">기록 가져오기</button></div></div>';
+  h+='<details class="card adv"><summary>고급 설정</summary><div class="advin"><h2>루틴 붙여넣기</h2><p class="mut">Claude가 준 루틴 코드를 붙여넣으면 오늘 운동이 바뀌어요. 운동은 오늘 화면의 "+ 운동 추가"로도 넣을 수 있어요.</p><textarea class="ta" id="planta" placeholder=\'{"title":"…","exercises":[…]}\' spellcheck="false"></textarea><div class="btns"><button class="btn primary" data-act="planapply" style="flex:1">루틴 적용</button></div><h2 style="margin-top:22px">기록 백업</h2><p class="mut">기록을 코드로 꺼내 보관하거나, 다른 곳의 기록을 붙여넣어 합쳐요.</p><textarea class="ta" id="bkta" placeholder="여기에 붙여넣기" spellcheck="false"></textarea><div class="btns"><button class="btn line" data-act="exp">내보내기</button><button class="btn line" data-act="imp">가져오기</button></div></div></details>';
   el.innerHTML=h;
 }
 function boot(){
